@@ -44,8 +44,8 @@
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+                "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
             }
         }
     </script>
@@ -54,13 +54,16 @@
         import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
         const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x000022, 0.00015); // Niebla más sutil para realismo
+        scene.fog = new THREE.FogExp2(0x000022, 0.00015); // Niebla para profundidad
 
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 20000);
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setClearColor(0x000011);
         document.body.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.3); // Luz ambiental para ver todo
+        scene.add(ambientLight);
 
         const controls = new PointerLockControls(camera, document.body);
         scene.add(controls.getObject());
@@ -79,14 +82,13 @@
                 case 'KeyA': moveLeft = false; break; case 'KeyD': moveRight = false; break; }
         });
 
-        // Sol más realista
-        const sunTexture = new THREE.TextureLoader().load('https://threejs.org/examples/textures/sprites/sun.png'); // Textura realista (o sube tu propia)
-        const sunMaterial = new THREE.MeshBasicMaterial({ map: sunTexture, color: 0xffff88 });
+        // Sol
+        const sunMaterial = new THREE.MeshBasicMaterial({ color: 0xffff88 });
         const sun = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 32), sunMaterial);
         scene.add(sun);
         sun.add(new THREE.PointLight(0xffffff, 3, 0));
 
-        // Planetas con texturas realistas y posiciones ajustadas para visibilidad
+        // Planetas (sin texturas externas, colores sólidos para carga rápida)
         const planets = [], msgMeshes = [];
         const messages = [
             { pos: [0, 0, 20], text: 'Te amo mi princesita hermosa ❤️', planet: 'Luna' },
@@ -97,77 +99,67 @@
             { pos: [55, 8, 30], text: 'Prometo cuidarte, amarte y hacerte reír todos los días 👑', planet: 'Saturno' }
         ];
         const planetData = [
-            { name: 'Luna', radius: 1, distance: 20, color: 0xc0c0c0, speed: 0.015, texture: 'https://threejs.org/examples/textures/moon.jpg' },
-            { name: 'Marte', radius: 1.5, distance: 40, color: 0xff4500, speed: 0.01, texture: 'https://threejs.org/examples/textures/planets/mars_1k_color.jpg' },
-            { name: 'Júpiter', radius: 4, distance: 60, color: 0xd8ca9d, speed: 0.006, texture: 'https://threejs.org/examples/textures/planets/jupiter2_1k.jpg' },
-            { name: 'Tierra', radius: 1.8, distance: 30, color: 0x6b93d6, speed: 0.012, texture: 'https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg' },
-            { name: 'Venus', radius: 2, distance: 45, color: 0xff69b4, speed: 0.008, texture: 'https://threejs.org/examples/textures/planets/venus_surface.jpg' },
-            { name: 'Saturno', radius: 3.5, distance: 70, color: 0xe0c080, speed: 0.005, texture: 'https://threejs.org/examples/textures/planets/saturnmap.jpg' }
+            { radius: 1, distance: 20, color: 0xc0c0c0, speed: 0.015 },
+            { radius: 1.5, distance: 40, color: 0xff4500, speed: 0.01 },
+            { radius: 4, distance: 60, color: 0xd8ca9d, speed: 0.006 },
+            { radius: 1.8, distance: 30, color: 0x6b93d6, speed: 0.012 },
+            { radius: 2, distance: 45, color: 0xff69b4, speed: 0.008 },
+            { radius: 3.5, distance: 70, color: 0xe0c080, speed: 0.005 }
         ];
 
         planetData.forEach((data, i) => {
-            const texture = new THREE.TextureLoader().load(data.texture || '');
-            const mat = new THREE.MeshLambertMaterial({ map: texture, color: data.color });
+            const mat = new THREE.MeshLambertMaterial({ color: data.color });
             const planet = new THREE.Mesh(new THREE.SphereGeometry(data.radius, 32, 32), mat);
             planet.position.set(data.distance * (i % 2 ? 1 : -1), 0, 0);
             planet.userData = { angle: Math.random() * Math.PI * 2, dist: data.distance, speed: data.speed };
             scene.add(planet);
             planets.push(planet);
 
-            // Mensaje 3D (inicialmente invisible)
             const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,512,256);
             ctx.fillStyle = '#ff69b4'; ctx.font = 'bold 38px Arial'; ctx.textAlign = 'center';
             ctx.fillText(messages[i].text, 256, 140);
             const textureMsg = new THREE.CanvasTexture(canvas);
-            const matMsg = new THREE.MeshBasicMaterial({ map: textureMsg, transparent: true, opacity: 0 }); // Empieza en 0
+            const matMsg = new THREE.MeshBasicMaterial({ map: textureMsg, transparent: true, opacity: 0 });
             const msg = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), matMsg);
             msg.position.set(messages[i].pos[0], messages[i].pos[1] + 8, messages[i].pos[2]);
             scene.add(msg);
             msgMeshes.push(msg);
-            msg.userData.planet = planet; // Asociar para chequeo de distancia
+            msg.userData.planet = planet;
         });
 
-        // Anillos para Saturno (realismo)
+        // Anillos para Saturno
         const ringGeo = new THREE.RingGeometry(4.5, 6, 64);
         const ringMat = new THREE.MeshBasicMaterial({ color: 0xcccccc, side: THREE.DoubleSide });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.rotation.x = Math.PI / 2;
-        planets[5].add(ring); // Agregar a Saturno
+        planets[5].add(ring);
 
-        // Estrellas más realistas (más densas)
+        // Estrellas densas
         const starsGeo = new THREE.BufferGeometry();
         const starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.05 });
         const verts = [];
-        for (let i = 0; i < 50000; i++) verts.push(THREE.MathUtils.randFloatSpread(5000), THREE.MathUtils.randFloatSpread(5000), THREE.MathUtils.randFloatSpread(5000));
+        for (let i = 0; i < 30000; i++) verts.push(THREE.MathUtils.randFloatSpread(3000), THREE.MathUtils.randFloatSpread(3000), THREE.MathUtils.randFloatSpread(3000));
         starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
         scene.add(new THREE.Points(starsGeo, starsMat));
 
-        // Vía Láctea como fondo (realismo)
-        const galaxyTexture = new THREE.TextureLoader().load('https://threejs.org/examples/textures/sprites/milky_way.png');
-        const galaxyMat = new THREE.MeshBasicMaterial({ map: galaxyTexture, side: THREE.BackSide });
-        const galaxy = new THREE.Mesh(new THREE.SphereGeometry(10000, 64, 64), galaxyMat);
-        scene.add(galaxy);
-
-        // Constelación R y C ajustada para mejor visibilidad
+        // Constelación R y C
         const rcGeo = new THREE.BufferGeometry();
         const rcPositions = [];
         const addPoint = (x, y, z) => rcPositions.push(x, y, z);
-        // R
         for (let y = -15; y <= 15; y += 1.5) addPoint(-60, y, -500);
         for (let a = 0; a < Math.PI; a += 0.2) addPoint(-60 + Math.cos(a) * 12, 15 - Math.sin(a) * 12, -500);
         for (let i = 0; i < 12; i += 1.5) addPoint(-60 + i, 15 - i*1.2, -500);
-        // C
         for (let a = Math.PI * 0.2; a < Math.PI * 1.8; a += 0.15) addPoint(50 + Math.cos(a) * 20, Math.sin(a) * 20, -520);
         rcGeo.setAttribute('position', new THREE.Float32BufferAttribute(rcPositions, 3));
         const rcMat = new THREE.PointsMaterial({ color: 0xff69b4, size: 0.6 });
         scene.add(new THREE.Points(rcGeo, rcMat));
 
-        // Corazones flotantes más suaves
+        // Corazones flotantes optimizados
         const heartsGeo = new THREE.BufferGeometry();
         const hPos = [], hVel = [], hCol = [];
-        for (let i = 0; i = 600; i++) {
+        for (let i = 0; i < 300; i++) { // Menos para carga rápida
             hPos.push(THREE.MathUtils.randFloatSpread(400), THREE.MathUtils.randFloatSpread(200), THREE.MathUtils.randFloatSpread(400));
             hVel.push((Math.random()-0.5)*0.02, Math.random()*0.01+0.003, (Math.random()-0.5)*0.02);
             hCol.push(1, 0.4+Math.random()*0.3, 0.5+Math.random()*0.5);
@@ -178,7 +170,7 @@
         const hearts = new THREE.Points(heartsGeo, heartsMat);
         scene.add(hearts);
 
-        camera.position.set(0, 5, 15); // Cámara más cerca para ver planetas desde inicio
+        camera.position.set(0, 5, 40); // Posición inicial para ver sol y planetas
 
         // Mensajes flotantes laterales
         const floatingMsgs = [
@@ -198,7 +190,7 @@
             const randomText = floatingMsgs[Math.floor(Math.random() * floatingMsgs.length)];
             msgElement.textContent = randomText;
             msgElement.style.opacity = 0.8;
-            setTimeout(() => { msgElement.style.opacity = 0; }, 5000); // Desaparece suave
+            setTimeout(() => { msgElement.style.opacity = 0; }, 5000);
         }
 
         // Música
@@ -223,7 +215,7 @@
             if (moveLeft || moveRight) velocity.x -= direction.x * 40 * delta;
             controls.moveRight(-velocity.x * delta); controls.moveForward(-velocity.z * delta);
 
-            sun.rotation.y += 0.003; // Rotación más lenta para realismo
+            sun.rotation.y += 0.003;
 
             planets.forEach(p => {
                 p.userData.angle += p.userData.speed;
@@ -232,7 +224,7 @@
                 p.rotation.y += 0.005;
             });
 
-            starsGeo.rotateY(0.00005); // Rotación lenta del fondo
+            starsGeo.rotateY(0.00005);
 
             const pos = hearts.geometry.attributes.position.array;
             for (let i = 0; i < pos.length; i += 3) {
@@ -241,14 +233,12 @@
             }
             hearts.geometry.attributes.position.needsUpdate = true;
 
-            // Mensajes por proximidad
             msgMeshes.forEach(msg => {
                 const dist = camera.position.distanceTo(msg.userData.planet.position);
-                msg.material.opacity = (dist < 15) ? 0.85 : 0; // Aparece solo cerca
+                msg.material.opacity = (dist < 15) ? 0.85 : 0;
                 if (dist < 15) msg.lookAt(camera.position);
             });
 
-            // Mensaje lateral cada 10-15 seg
             if (now - lastMsgTime > minInterval + Math.random() * (maxInterval - minInterval)) {
                 showRandomMsg();
                 lastMsgTime = now;
